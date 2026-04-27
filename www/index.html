@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electro-Magnetic Snooker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <h1>Electro-Magnetic Snooker</h1>
+    <div id="ui-bar">
+        <span id="p1-info" class="player-info">P1: 0</span>
+        <span id="p2-info" class="player-info">P2: 0</span>
+        <button id="btn-charge">Cue Charge: 0</button>
+        <button id="btn-reset">Reset</button>
+        <button id="btn-bgm">BGM: OFF</button>
+        <button id="btn-help">How to Play</button>
+        <span id="power-label"></span>
+    </div>
+    <div id="game-area">
+        <canvas id="canvas" width="960" height="510"></canvas>
+        <div id="side-panel">
+            <div id="strike-panel">
+                <div class="label">Strike Point</div>
+                <canvas id="strike-canvas" width="90" height="90"></canvas>
+                <div class="strike-info" id="strike-label">Click to set<br>where to hit</div>
+                <button id="btn-center">Center</button>
+            </div>
+            <div id="log-panel">
+                <div class="label">Log</div>
+                <div id="log-entries"></div>
+            </div>
+        </div>
+    </div>
+    <div id="message">Loading WASM...</div>
+
+    <!-- Win overlay -->
+    <div id="win-overlay" class="overlay hidden">
+        <div class="win-content">
+            <div id="win-title" class="win-title">Player 1 Wins!</div>
+            <div id="win-sub" class="win-sub">Congratulations!</div>
+            <button id="btn-rematch" class="btn-rematch">Rematch</button>
+        </div>
+    </div>
+
+    <!-- How to Play overlay -->
+    <div id="help-overlay" class="overlay hidden">
+        <div class="overlay-content">
+            <button id="btn-close-help" class="close-btn">&times;</button>
+            <h2>How to Play</h2>
+
+            <section>
+                <h3>Overview</h3>
+                <p><b>Electro-Magnetic Snooker</b> is a 9-ball pool game with a twist: every ball is <b>electrically charged</b>.<br>
+                   Coulomb force constantly pushes and pulls the balls, bending trajectories in unexpected ways!</p>
+            </section>
+
+            <section>
+                <h3>9-Ball Rules</h3>
+                <p>Uses balls <b>1&ndash;9</b> plus the cue ball. The diamond rack has <b>#1 at the front, #9 in the center</b>.</p>
+                <ul>
+                    <li><b>2 Players</b> take turns shooting.</li>
+                    <li>Every shot, you <b>must hit the lowest numbered ball on the table first</b>.</li>
+                    <li>If you pocket any ball legally, <b>your turn continues</b>.</li>
+                    <li>If you pocket the <b>9-ball</b> on a legal shot, <b>you win</b>! (Even via combo/carom off the lowest ball.)</li>
+                    <li>If no ball is pocketed and no foul occurs, <b>turn passes</b> to your opponent.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Fouls</h3>
+                <p>When you commit a foul, your opponent gets <b>ball-in-hand</b> (free cue ball placement anywhere on the table).</p>
+                <ul>
+                    <li><b>Wrong first contact</b> &mdash; cue ball hits a ball other than the lowest numbered ball first.</li>
+                    <li><b>No contact</b> &mdash; cue ball doesn't hit any object ball.</li>
+                    <li><b>Scratch</b> &mdash; cue ball goes into a pocket.</li>
+                    <li><b>No cushion</b> &mdash; after the first legal contact, neither the cue ball nor any object ball reaches a cushion (and nothing is pocketed).</li>
+                    <li><b>3 consecutive fouls</b> &mdash; if you foul 3 turns in a row, you <b>lose the rack</b> (opponent scores a point).</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Push Out</h3>
+                <p>Right after the break shot, the shooting player can declare a <b>push out</b> (press <b>P</b> before shooting).</p>
+                <ul>
+                    <li>On a push out, the normal "must hit lowest ball" and "cushion" rules <b>don't apply</b>.</li>
+                    <li>After the push out, the opponent chooses: <b>accept</b> the table position (press <b>Y</b>) or <b>pass</b> it back (press <b>N</b>).</li>
+                    <li>This is useful when the cue ball is in a bad position after the break.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Electro-Magnetic Twist</h3>
+                <ul>
+                    <li>All balls (including the cue ball) are <b>randomly charged</b>:
+                        <span class="chip pos">+ Positive</span> or <span class="chip neg">&minus; Negative</span></li>
+                    <li>Same charge &rarr; <b>repel</b> each other. Opposite charge &rarr; <b>attract</b> each other.</li>
+                    <li>Coulomb force is <b>always active</b> &mdash; balls may drift even before you shoot!</li>
+                    <li>Press <b>Q</b> to toggle the cue ball's charge between + and &minus;.</li>
+                    <li>Use charge strategically: attract a target, repel a blocker, or curve your shot around obstacles!</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Controls</h3>
+                <table class="controls-table">
+                    <tr><td><b>Drag from cue ball</b></td><td>Aim and shoot (drag further = more power)</td></tr>
+                    <tr><td><b>Strike Point panel</b></td><td>Click to set where the cue tip hits the ball. Top = follow, bottom = draw, sides = english/curve.</td></tr>
+                    <tr><td><b>Q</b></td><td>Toggle cue ball charge (+/&minus;)</td></tr>
+                    <tr><td><b>P</b></td><td>Declare push out (only available right after break)</td></tr>
+                    <tr><td><b>Y / N</b></td><td>Accept / Pass after opponent's push out</td></tr>
+                    <tr><td><b>R</b></td><td>Reset game</td></tr>
+                </table>
+            </section>
+
+            <section>
+                <h3>Visual Guide</h3>
+                <ul>
+                    <li><span style="color:#ffdd44">&#9660; LOW</span> &mdash; the lowest numbered ball (you must hit this first)</li>
+                    <li><span style="color:#ff6b6b">Red glow / border</span> = positive charge &nbsp;|&nbsp; <span style="color:#6b8bff">Blue glow / border</span> = negative charge</li>
+                    <li><span style="color:#ff6">Yellow dashed line</span> between balls = repulsion &nbsp;|&nbsp; <span style="color:#6f6">Green dashed line</span> = attraction</li>
+                    <li>Red/blue <b>badge</b> on each ball shows its charge sign</li>
+                </ul>
+            </section>
+
+            <label class="dont-show-again">
+                <input type="checkbox" id="chk-dont-show">
+                Don't show this on startup
+            </label>
+            <p class="footer">Click anywhere or press Escape to close</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { start, startSetup, startBGMOnce } from './game.js';
+        await start();
+
+        const overlay = document.getElementById('help-overlay');
+        const btnHelp = document.getElementById('btn-help');
+        const btnClose = document.getElementById('btn-close-help');
+        const chkDontShow = document.getElementById('chk-dont-show');
+        let setupTriggered = false;
+
+        function showHelp() { overlay.classList.remove('hidden'); }
+        function hideHelp() {
+            overlay.classList.add('hidden');
+            if (chkDontShow.checked) {
+                localStorage.setItem('helpDismissed', '1');
+            }
+            if (!setupTriggered) {
+                setupTriggered = true;
+                startSetup();
+                startBGMOnce();
+            }
+        }
+
+        btnHelp.addEventListener('click', showHelp);
+        btnClose.addEventListener('click', hideHelp);
+        overlay.addEventListener('click', e => { if (e.target === overlay) hideHelp(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') hideHelp(); });
+
+        if (!localStorage.getItem('helpDismissed')) {
+            showHelp();
+        } else {
+            // ヘルプ非表示→即セットアップ開始+BGM
+            setupTriggered = true;
+            startSetup();
+            // BGMはユーザー操作後でないと再生できないので最初のクリックで開始
+            document.addEventListener('click', () => startBGMOnce(), { once: true });
+        }
+        chkDontShow.checked = !!localStorage.getItem('helpDismissed');
+    </script>
+</body>
+</html>
